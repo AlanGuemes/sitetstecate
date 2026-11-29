@@ -4,7 +4,7 @@ import { useState, useMemo, useEffect, Suspense } from "react"
 import { useSearchParams } from "next/navigation"
 import { Navigation } from "@/components/navigation"
 import { Footer } from "@/components/footer"
-import { Search, FileText, ExternalLink, ChevronRight, BookOpen } from "lucide-react"
+import { Search, ExternalLink, ChevronRight, BookOpen } from "lucide-react"
 import { normalizeSearch } from "@/lib/utils"
 
 // ─── Datos por artículo ──────────────────────────────────────────────────────
@@ -400,7 +400,8 @@ function ArticulosContent() {
     if (tabParam) {
       const num = Number(tabParam) as ArticuloKey
       if (articulos[num]) {
-        setTabActiva(num)
+        const timeoutId = window.setTimeout(() => setTabActiva(num), 0)
+        return () => window.clearTimeout(timeoutId)
       }
     }
   }, [searchParams])

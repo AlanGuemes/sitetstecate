@@ -4,7 +4,6 @@ import { Navigation } from "@/components/navigation"
 import { Footer } from "@/components/footer"
 import Link from "next/link"
 import { SectionHeader } from "@/components/section-header"
-import { DocumentItem } from "@/components/document-item"
 import { useState, useEffect } from "react"
 import { cn, normalizeSearch } from "@/lib/utils"
 import {
@@ -13,9 +12,6 @@ import {
   Book,
   Gavel,
   Search,
-  Filter,
-  ChevronRight,
-  Download,
   ExternalLink,
   BookOpen,
   Users,
@@ -25,7 +21,35 @@ import {
 
 import { siteData, normatividadCategories } from "@/lib/site-config"
 
-export default function NormatividadClientPage({ documentos, enlacesExternos }: { documentos: any[], enlacesExternos: any[] }) {
+type NormatividadDocument = {
+  title: string
+  description?: string
+  url: string
+  category?: string
+  ambito?: string
+  date?: string
+  trimestre?: number
+  subseccion?: { nombre: string }
+  subsubseccion?: { nombre: string }
+}
+
+type ExternalLink = {
+  titulo: string
+  descripcion?: string
+  url: string
+}
+
+const ambitoOrder: Record<string, number> = {
+  Federal: 0,
+  Estatal: 1,
+  Municipal: 2,
+}
+
+function truncateFilterLabel(value: string, maxLength = 48) {
+  return value.length > maxLength ? `${value.slice(0, maxLength).trim()}…` : value
+}
+
+export default function NormatividadClientPage({ documentos, enlacesExternos }: { documentos: NormatividadDocument[]; enlacesExternos: ExternalLink[] }) {
   const CopyButton = ({ url }: { url: string }) => {
     const [copied, setCopied] = useState(false)
 
@@ -58,11 +82,12 @@ export default function NormatividadClientPage({ documentos, enlacesExternos }: 
 
   useEffect(() => {
     if (typeof window !== "undefined" && window.location.hash === "#sesionesdecabildo") {
-      setSelectedCategory("sesiones")
-      setTimeout(() => {
+      const timeoutId = window.setTimeout(() => {
+        setSelectedCategory("sesiones")
         const el = document.getElementById("sesionesdecabildo");
         if (el) el.scrollIntoView({ behavior: "smooth" });
       }, 100);
+      return () => window.clearTimeout(timeoutId)
     }
   }, [])
 
@@ -135,9 +160,11 @@ export default function NormatividadClientPage({ documentos, enlacesExternos }: 
 
       return numB - numA;
     })
-  const generalDocs = filteredDocuments.filter(d => d.subseccion?.nombre !== "SESIONES DE CABILDO" && d.subseccion?.nombre !== "ACTAS DE SESION DE COMISION")
+  const generalDocs = filteredDocuments
+    .filter(d => d.subseccion?.nombre !== "SESIONES DE CABILDO" && d.subseccion?.nombre !== "ACTAS DE SESION DE COMISION")
+    .sort((a, b) => (ambitoOrder[a.ambito] ?? 99) - (ambitoOrder[b.ambito] ?? 99))
 
-  const renderDocumentCard = (doc: any, index: number) => (
+  const renderDocumentCard = (doc: NormatividadDocument, index: number) => (
     <div key={`${doc.title}-${index}`} className="bg-card border border-border rounded-lg p-5 hover:shadow-md transition-shadow">
       <div className="flex items-start gap-4">
         <div className="w-12 h-12 bg-primary/10 rounded-lg flex items-center justify-center flex-shrink-0">
@@ -289,21 +316,21 @@ export default function NormatividadClientPage({ documentos, enlacesExternos }: 
 
                 {baseCabildoDocs.length > 0 && (
                   <div id="sesionesdecabildo" className="mb-10 scroll-mt-24">
-                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-2">
-                      <div className="flex-1">
+                    <div className="grid min-w-0 grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(220px,360px)] items-start gap-4 mb-2">
+                      <div className="min-w-0">
                         <SectionHeader
                           title="Sesiones de Cabildo"
                           description={`${cabildoDocs.length} documentos encontrados`}
                         />
                       </div>
                       {cabildoSubsubsecciones.length > 0 && (
-                        <div className="mb-8 w-full sm:w-auto">
+                        <div className="mb-8 w-full min-w-0 sm:justify-self-end">
                           <select
                             value={selectedSubsubseccionCabildo}
                             onChange={(e) => setSelectedSubsubseccionCabildo(e.target.value)}
-                            className="w-full sm:w-auto px-4 py-2 bg-card border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary shadow-sm"
+                            className="block w-full max-w-full px-4 py-2 bg-card border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary shadow-sm"
                           >
-                            <option value="all">Todas las subsubsecciones</option>
+                            <option value="all">Todas las gubernaturas</option>
                             {cabildoSubsubsecciones.map(sub => (
                               <option key={sub} value={sub}>{sub}</option>
                             ))}
@@ -316,7 +343,7 @@ export default function NormatividadClientPage({ documentos, enlacesExternos }: 
                         cabildoDocs.map(renderDocumentCard)
                       ) : (
                         <div className="text-center py-8 text-muted-foreground bg-muted/30 rounded-lg border border-border">
-                          No hay documentos para la subsubsección seleccionada.
+                          No hay documentos para la gubernatura seleccionada.
                         </div>
                       )}
                     </div>
@@ -339,9 +366,9 @@ export default function NormatividadClientPage({ documentos, enlacesExternos }: 
                             onChange={(e) => setSelectedSubsubseccionActas(e.target.value)}
                             className="w-full sm:w-auto px-4 py-2 bg-card border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary shadow-sm"
                           >
-                            <option value="all">Todas las subsubsecciones</option>
+                            <option value="all">Todas las comisiones</option>
                             {actasSubsubsecciones.map(sub => (
-                              <option key={sub} value={sub}>{sub}</option>
+                              <option key={sub} value={sub}>{truncateFilterLabel(sub)}</option>
                             ))}
                           </select>
                         </div>
@@ -352,7 +379,7 @@ export default function NormatividadClientPage({ documentos, enlacesExternos }: 
                         actasDocs.map(renderDocumentCard)
                       ) : (
                         <div className="text-center py-8 text-muted-foreground bg-muted/30 rounded-lg border border-border">
-                          No hay documentos para la subsubsección seleccionada.
+                          No hay documentos para la comisión seleccionada.
                         </div>
                       )}
                     </div>

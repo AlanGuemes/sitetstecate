@@ -3,15 +3,13 @@ import { Footer } from "@/components/footer"
 import { siteData } from "@/lib/site-config"
 import { ModuleCard } from "@/components/module-card"
 import { SearchBar } from "@/components/search-bar"
-import { TransparencyCard } from "@/components/transparency-card"
 import { ScrollIndex } from "@/components/scroll-index"
 import { AnimatedCounter } from "@/components/animated-counter"
+import Image from "next/image"
 import {
-  FileText,
   Users,
   Search,
   ArrowRight,
-  Shield,
   Eye,
   ClipboardList,
   BookOpen,
@@ -22,7 +20,7 @@ import {
   Wallet
 } from "lucide-react"
 import Link from "next/link"
-import { getContactoPrincipal, getAllSearchableItems, getHomeStatistics } from "@/lib/db-data"
+import { getContactoPrincipal, getHomeStatistics } from "@/lib/db-data"
 
 export const dynamic = "force-dynamic";
 
@@ -34,11 +32,10 @@ export default async function HomePage() {
     telefono: "No disponible"
   };
 
-  const searchableItems = await getAllSearchableItems();
   const homeStatistics = await getHomeStatistics();
   const moduleCount = siteData.secciones.filter(({ href }) => href !== "/aviso-privacidad").length;
   const lastUpdate = homeStatistics.ultimaActualizacion
-    ? `${homeStatistics.ultimaActualizacion.toLocaleDateString("es-MX", { month: "long" }).replace(/^./, character => character.toUpperCase())} ${homeStatistics.ultimaActualizacion.getFullYear()}`
+    ? `${homeStatistics.ultimaActualizacion.mes.replace(/^./, character => character.toUpperCase())} ${homeStatistics.ultimaActualizacion.año}`
     : "No disponible";
 
   return (
@@ -120,7 +117,7 @@ export default async function HomePage() {
         <section id="modulos" className="pt-6 pb-16 lg:pt-8 lg:pb-24 bg-background">
           <div className="mx-auto max-w-7xl px-4 lg:px-8">
             {/* Buscador rápido */}
-            <SearchBar items={searchableItems} />
+            <SearchBar />
             {/* Módulos */}
             <div className="grid grid-cols-1 md:grid-cols-6 gap-6">
               <div className="md:col-span-3 transition-transform hover:-translate-y-1 duration-300">
@@ -473,9 +470,11 @@ export default async function HomePage() {
                   rel="noopener noreferrer"
                   className="group flex items-center justify-center bg-card border border-border rounded-xl p-6 shadow-sm hover:shadow-md hover:border-primary/40 transition-all duration-300 min-h-[120px]"
                 >
-                  <img
+                  <Image
                     src={portal.imgSrc}
                     alt={portal.alt}
+                    width={240}
+                    height={96}
                     className="max-h-42 w-auto object-contain group-hover:scale-105 transition-transform duration-300"
                   />
                 </a>

@@ -3,8 +3,8 @@
 import { useState, useRef, useEffect } from "react"
 import { Search, FileText, ArrowRight } from "lucide-react"
 import { useRouter } from "next/navigation"
-
 import { normalizeSearch } from "@/lib/utils"
+import { searchableInternalLinks } from "@/lib/site-config"
 
 const suggestions = [
   "Acceso a la Información",
@@ -15,27 +15,61 @@ const suggestions = [
   "Leyes",
 ]
 
-type SearchableItem = { title: string; description: string; url: string; type: string; date?: string; ambito?: string; subsection?: string; subsubsection?: string }
+type SearchableItem = { title: string; description: string; url: string; type: string; ambito?: string; subsection?: string; subsubsection?: string }
 
-export function SearchBar({ items = [] }: { items?: SearchableItem[] }) {
+export function SearchBar() {
   const [query, setQuery] = useState("")
   const [focused, setFocused] = useState(false)
+  const [filteredResults, setFilteredResults] = useState<SearchableItem[]>([])
+  const [loading, setLoading] = useState(false)
   const router = useRouter()
   const dropdownRef = useRef<HTMLDivElement>(null)
 
-  const allSearchableItems = items;
+  useEffect(() => {
+    const normalizedQuery = query.trim()
+    if (normalizedQuery.length < 1) {
+      return
+    }
 
-  const filteredResults = query.trim() === ""
-    ? []
-    : allSearchableItems.filter(item => {
-      const q = normalizeSearch(query);
-      return normalizeSearch(item.title).includes(q) ||
-        normalizeSearch(item.description).includes(q) ||
-        normalizeSearch(item.type).includes(q) ||
-        (item.ambito && normalizeSearch(item.ambito).includes(q)) ||
-        (item.subsection && normalizeSearch(item.subsection).includes(q)) ||
-        (item.subsubsection && normalizeSearch(item.subsubsection).includes(q));
-    }).slice(0, 6);
+    const normalizedSearch = normalizeSearch(normalizedQuery)
+    const internalResults = searchableInternalLinks.filter(item =>
+      normalizeSearch(item.title).includes(normalizedSearch) ||
+      normalizeSearch(item.description).includes(normalizedSearch) ||
+      normalizeSearch(item.type).includes(normalizedSearch)
+    )
+
+    const controller = new AbortController()
+    const timeoutId = window.setTimeout(async () => {
+      setLoading(true)
+      try {
+        const response = await fetch(
+          `/api/documents/search?q=${encodeURIComponent(normalizedQuery)}`,
+          { signal: controller.signal }
+        )
+        if (!response.ok) throw new Error(`Document search failed with status ${response.status}`)
+
+        const result = await response.json() as { data?: Array<{ title?: string; category?: string; subseccion_name?: string; subsubseccion_name?: string; url?: string }> }
+        const documentResults = (result.data ?? []).map(document => ({
+          title: document.title?.trim() || "Documento sin título",
+          description: [document.subseccion_name, document.subsubseccion_name].filter(Boolean).join(" · ") || "Documento de transparencia",
+          url: document.url || "#",
+          type: document.category === "documento" ? "Documento" : document.category || "Documento",
+          subsection: document.subseccion_name,
+          subsubsection: document.subsubseccion_name
+        }))
+        setFilteredResults([...internalResults, ...documentResults].slice(0, 6))
+      } catch {
+        if (!controller.signal.aborted) setFilteredResults(internalResults)
+      } finally {
+        if (!controller.signal.aborted) setLoading(false)
+      }
+    }, 300)
+
+    return () => {
+      window.clearTimeout(timeoutId)
+      controller.abort()
+    }
+  }, [query])
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault()
@@ -104,7 +138,9 @@ export function SearchBar({ items = [] }: { items?: SearchableItem[] }) {
         {/* Resultados de búsqueda (Dropdown) */}
         {query.trim() !== "" && focused && (
           <div className="absolute top-full mt-2 left-0 right-0 bg-card border border-border rounded-xl shadow-xl z-50 overflow-hidden">
-            {filteredResults.length > 0 ? (
+            {loading ? (
+              <div className="p-6 text-center text-sm text-muted-foreground">Buscando documentos...</div>
+            ) : filteredResults.length > 0 ? (
               <ul className="py-2 max-h-80 overflow-y-auto">
                 {filteredResults.map((result, idx) => (
                   <li key={idx}>
@@ -151,7 +187,7 @@ export function SearchBar({ items = [] }: { items?: SearchableItem[] }) {
             ) : (
               <div className="p-6 text-center text-sm text-muted-foreground flex flex-col items-center gap-2">
                 <FileText className="h-8 w-8 text-muted-foreground/30 mb-2" />
-                No se encontraron resultados para "<span className="text-foreground font-medium">{query}</span>"
+                No se encontraron resultados para &quot;<span className="text-foreground font-medium">{query}</span>&quot;
               </div>
             )}
           </div>

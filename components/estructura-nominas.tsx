@@ -4,7 +4,6 @@ import { useState } from "react"
 import { cn } from "@/lib/utils"
 import { YearTabs } from "@/components/year-tabs"
 import { DocumentItem } from "@/components/document-item"
-import { DocumentCard } from "@/components/document-card"
 import { BookOpen, ChevronDown, Search, X } from "lucide-react"
 
 const GRID_THRESHOLD = 4

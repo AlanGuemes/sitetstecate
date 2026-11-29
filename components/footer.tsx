@@ -1,5 +1,6 @@
 import Link from "next/link"
-import { Mail, Phone, MapPin, FileText, Clock } from "lucide-react"
+import Image from "next/image"
+import { Mail, Phone, MapPin, Clock } from "lucide-react"
 
 export function Footer() {
   return (
@@ -8,9 +9,11 @@ export function Footer() {
         {/* Logo centrado en la parte superior */}
         <div className="flex justify-center mb-10">
           <Link href="/">
-            <img
+            <Image
               src="/res/tecate_al100_Logo-02.png"
               alt="Gobierno de Tecate"
+              width={260}
+              height={80}
               className="h-38 w-auto object-contain opacity-90"
             />
           </Link>

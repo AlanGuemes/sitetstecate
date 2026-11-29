@@ -14,8 +14,8 @@ export function AnimatedCounter({ value }: AnimatedCounterProps) {
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
     if (reduceMotion || target === 0) {
-      setDisplayValue(target)
-      return
+      const animationFrame = requestAnimationFrame(() => setDisplayValue(target))
+      return () => cancelAnimationFrame(animationFrame)
     }
 
     let animationFrame = 0

@@ -1,14 +1,29 @@
 import { Navigation } from "@/components/navigation"
 import { Footer } from "@/components/footer"
 import { AdministracionSections } from "@/components/administracion-sections"
-import { getDocumentos } from "@/lib/db-data"
+import { getDocumentCatalog, getSectionDocuments } from "@/lib/db-data"
 import { FileText } from "lucide-react"
 
 export const dynamic = "force-dynamic";
 
-export default async function AdministracionPage() {
-  const todosDocs = await getDocumentos()
-  const documentos = todosDocs.filter(d => d.section === "Administracion").map(d => ({ ...d, description: d.description || undefined, date: d.date || undefined, trimestre: d.trimestre || undefined, subsection: d.subseccion?.nombre, subsubsection: d.subsubseccion?.nombre }))
+export default async function AdministracionPage({ searchParams }: { searchParams: Promise<{ year?: string; trimestre?: string }> }) {
+  const { year, trimestre } = await searchParams
+  const yearFilter = year ? Number(year) : undefined
+  const trimestreFilter = trimestre ? Number(trimestre) : undefined
+  const [catalog, rawDocuments] = await Promise.all([
+    getDocumentCatalog("Administracion"),
+    getSectionDocuments("Administracion", { year: yearFilter, trimestre: trimestreFilter })
+  ])
+
+  const subsections = new Map(catalog.map(item => [item.id, item.nombre]))
+  const subsubsections = new Map(
+    catalog.flatMap(item => item.subsubsecciones.map(subsection => [subsection.id, subsection.nombre] as const))
+  )
+  const documentos = rawDocuments.map(document => ({
+    ...document,
+    subsection: document.subseccionId ? subsections.get(document.subseccionId) || "OTROS" : "OTROS",
+    subsubsection: document.subsubseccionId ? subsubsections.get(document.subsubseccionId) || "General" : "General"
+  }))
   const totalDocs = documentos.length
 
   return (
@@ -53,7 +68,7 @@ export default async function AdministracionPage() {
 
         {/* ── Secciones con tabulador de años ─────────────────────────── */}
         <div className="mx-auto max-w-7xl px-4 lg:px-8 py-10">
-          <AdministracionSections documentos={documentos} />
+          <AdministracionSections documentos={documentos} catalog={catalog} />
         </div>
 
         {/* ── Footer CTA ────────────────────────────────────────────── */}

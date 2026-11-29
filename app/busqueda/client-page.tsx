@@ -5,24 +5,12 @@ import { Navigation } from "@/components/navigation"
 import { Footer } from "@/components/footer"
 import { useSearchParams } from "next/navigation"
 import { FileText, ExternalLink, ArrowRight } from "lucide-react"
-import Link from "next/link"
+import type { SearchableItem } from "@/lib/db-data"
 
-import { normalizeSearch } from "@/lib/utils"
-
-function BusquedaContent({ allItems }: { allItems: any[] }) {
+function BusquedaContent({ allItems }: { allItems: SearchableItem[] }) {
   const searchParams = useSearchParams()
   const q = searchParams.get("q") || ""
-  const results = q.trim() === ""
-    ? []
-    : allItems.filter(item => {
-      const query = normalizeSearch(q);
-      return normalizeSearch(item.title).includes(query) ||
-        normalizeSearch(item.description).includes(query) ||
-        normalizeSearch(item.type).includes(query) ||
-        (item.ambito && normalizeSearch(item.ambito).includes(query)) ||
-        (item.subsection && normalizeSearch(item.subsection).includes(query)) ||
-        (item.subsubsection && normalizeSearch(item.subsubsection).includes(query));
-    })
+  const results = allItems
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -114,7 +102,7 @@ function BusquedaContent({ allItems }: { allItems: any[] }) {
   )
 }
 
-export default function BusquedaClientPage({ allItems }: { allItems: any[] }) {
+export default function BusquedaClientPage({ allItems }: { allItems: SearchableItem[] }) {
   return (
     <Suspense fallback={
       <div className="min-h-screen flex flex-col bg-background">

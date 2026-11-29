@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import {
-  Home, Search, ClipboardList, LayoutGrid, Navigation,
+  Home, Search, ClipboardList, Navigation,
   LayoutDashboard, Eye, Building2, Users, Wallet, Scale, X
 } from "lucide-react"
 import Link from "next/link"

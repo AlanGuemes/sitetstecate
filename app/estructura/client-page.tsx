@@ -5,12 +5,21 @@ import { cn } from "@/lib/utils"
 import { Navigation } from "@/components/navigation"
 import { Footer } from "@/components/footer"
 import { DocumentItem } from "@/components/document-item"
-import { DocumentCard } from "@/components/document-card"
 import { NominasSection } from "@/components/estructura-nominas"
 import {
-  Phone, Mail, MapPin, Download, Network, Scale, ListChecks,
+  Phone, Mail, MapPin, Network, Scale, ListChecks,
   ChevronDown, Building2, FileText, Search, X, UserCheck,
 } from "lucide-react"
+
+type EstructuraDocument = {
+  title: string
+  description?: string
+  date?: string
+  trimestre?: number
+  url?: string
+  subsection?: string
+  subsubsection?: string
+}
 
 const GRID_THRESHOLD = 4;
 
@@ -320,12 +329,12 @@ export default function EstructuraClientPage({
   curriculums,
   otrosDocs
 }: { 
-  contactos: any[], 
-  contactosParamunicipales: any[],
-  nominas: any[],
-  organigramas: any[],
-  curriculums: any[],
-  otrosDocs?: any[]
+  contactos: Contacto[],
+  contactosParamunicipales: Contacto[],
+  nominas: EstructuraDocument[],
+  organigramas: EstructuraDocument[],
+  curriculums: EstructuraDocument[],
+  otrosDocs?: EstructuraDocument[]
 }) {
   const totalDependencias = contactos.length + contactosParamunicipales.length
   const otrosDocsSafe = otrosDocs || []
@@ -437,7 +446,7 @@ export default function EstructuraClientPage({
               // Group curriculums by subsubseccion
               const groups: Record<string, typeof curriculums> = {}
               curriculums.forEach(doc => {
-                const sub = doc.subsubseccion?.nombre || "General"
+                const sub = doc.subsubsection || "General"
                 if (!groups[sub]) groups[sub] = []
                 groups[sub].push(doc)
               })
@@ -482,9 +491,9 @@ export default function EstructuraClientPage({
           {/* Secciones dinámicas (otrosDocs) */}
           {(() => {
             if (!otrosDocsSafe.length) return null;
-            const groups: Record<string, any[]> = {}
+              const groups: Record<string, EstructuraDocument[]> = {}
             otrosDocsSafe.forEach(doc => {
-              const sub = doc.subseccion?.nombre || "Otros"
+                const sub = doc.subsection || "Otros"
               if (!groups[sub]) groups[sub] = []
               groups[sub].push(doc)
             })
@@ -509,7 +518,7 @@ export default function EstructuraClientPage({
                   badge={`${docs.length} documentos`}
                   gridBadge={docs.length > GRID_THRESHOLD}
                 >
-                  <DocList docs={docs.map((c: any) => ({
+                   <DocList docs={docs.map((c) => ({
                     title: c.title,
                     description: c.description,
                     date: c.date,

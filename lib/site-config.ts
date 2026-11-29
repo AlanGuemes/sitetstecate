@@ -64,3 +64,16 @@ export const normatividadCategories = [
   { id: "sesiones", label: "Sesiones de Cabildo" },
   { id: "actas", label: "Actas de Comisión" },
 ];
+
+export const searchableInternalLinks = [
+  { title: "Transparencia", description: "Sección de transparencia municipal", url: "/transparencia", type: "Sección" },
+  { title: "Estructura Municipal", description: "Estructura orgánica y organizacional", url: "/estructura", type: "Sección" },
+  { title: "Administración", description: "Información administrativa municipal", url: "/administracion", type: "Sección" },
+  { title: "Finanzas", description: "Presupuesto e información financiera", url: "/finanzas", type: "Sección" },
+  { title: "Normatividad", description: "Leyes, reglamentos y lineamientos", url: "/normatividad", type: "Sección" },
+  { title: "Artículos de transparencia", description: "Artículos 81, 82, 83 y 85", url: "/articulos", type: "Artículo" },
+  { title: "Tabla de Aplicabilidad", description: "Tabla de aplicabilidad del Ayuntamiento", url: "/transparencia#tabla-aplicabilidad", type: "Recurso" },
+  { title: "Avisos de Privacidad", description: "Avisos de privacidad municipal", url: "/aviso-privacidad", type: "Recurso" },
+  { title: "Derechos ARCO", description: "Derechos de acceso, rectificación, cancelación y oposición", url: "/aviso-privacidad#derechos-arco", type: "Recurso" },
+  { title: "Directorio Municipal", description: "Directorio de dependencias y servidores públicos", url: "/estructura#section-directorio", type: "Sección" },
+];

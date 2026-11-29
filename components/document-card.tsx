@@ -11,7 +11,7 @@ interface DocumentCardProps {
  * Compact card variant for DocumentItem — optimised for grid layouts
  * with large collections of documents.
  */
-export function DocumentCard({ title, description, date, downloadUrl }: DocumentCardProps) {
+export function DocumentCard({ title, date, downloadUrl }: DocumentCardProps) {
   const content = (
     <div className="group relative flex flex-col gap-2 p-4 rounded-xl border border-border bg-card hover:border-primary/40 hover:shadow-md hover:bg-primary/[0.02] transition-all duration-200 cursor-pointer h-full">
       {/* Top row: icon + download */}

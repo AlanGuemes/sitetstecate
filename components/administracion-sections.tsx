@@ -4,7 +4,7 @@ import { useState } from "react"
 import { cn } from "@/lib/utils"
 import { YearTabs } from "@/components/year-tabs"
 import { DocumentItem } from "@/components/document-item"
-import { DocumentCard } from "@/components/document-card"
+import type { DocumentCatalogItem } from "@/lib/db-data"
 import {
   BookOpen,
   AlertTriangle,
@@ -447,13 +447,14 @@ function SubGroupFolders({
   )
 }
 
-export function AdministracionSections({ documentos }: { documentos: DocType[] }) {
+export function AdministracionSections({ documentos, catalog }: { documentos: DocType[]; catalog: DocumentCatalogItem[] }) {
   return (
     <YearTabs documentos={documentos}>
       {(filtered) => {
         const allSubsections = Array.from(new Set(filtered.map(d => d.subsection).filter(Boolean))) as string[];
         const unknownSubsections = allSubsections.filter(sub => !seccionOrder.includes(sub)).sort();
-        const displayOrder = [...seccionOrder, ...unknownSubsections];
+        const catalogOrder = catalog.map(item => item.nombre);
+        const displayOrder = [...catalogOrder, ...unknownSubsections.filter(sub => !catalogOrder.includes(sub))];
 
         const grouped = displayOrder.reduce<Record<string, DocType[]>>(
           (acc, key) => {

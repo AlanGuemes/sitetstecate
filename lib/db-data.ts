@@ -1,18 +1,48 @@
-import { db } from "./db"
+import { normalizeSearch } from "./utils"
+import { searchableInternalLinks } from "./site-config"
+
+export type SearchableItem = {
+  title: string
+  description: string
+  url: string
+  type: string
+  date?: string
+  ambito?: string
+  subsection?: string
+  subsubsection?: string
+}
 
 export async function getHomeStatistics() {
   try {
-    const documentos = await db.documento.count()
-    const dependencias = await db.dependencia.count()
-    const ultimoDocumento = await db.documento.findFirst({
-      orderBy: { updatedAt: "desc" },
-      select: { updatedAt: true }
+    const apiBaseUrl = process.env.API_BASE_URL?.replace(/\/$/, "")
+
+    if (!apiBaseUrl) {
+      throw new Error("API_BASE_URL is not configured")
+    }
+
+    const response = await fetch(`${apiBaseUrl}/api/summary`, {
+      next: { revalidate: 300 }
     })
 
+    if (!response.ok) {
+      throw new Error(`Summary request failed with status ${response.status}`)
+    }
+
+    const result = await response.json() as {
+      data?: {
+        documentos?: number
+        dependencias?: number
+        ultimaActualizacion?: {
+          mes?: string
+          año?: number
+        } | null
+      }
+    }
+
     return {
-      documentos,
-      dependencias,
-      ultimaActualizacion: ultimoDocumento?.updatedAt || null
+      documentos: result.data?.documentos ?? 0,
+      dependencias: result.data?.dependencias ?? 0,
+      ultimaActualizacion: result.data?.ultimaActualizacion ?? null
     }
   } catch (error) {
     console.error("Error fetching home statistics:", error)
@@ -24,33 +54,159 @@ export async function getHomeStatistics() {
   }
 }
 
+export async function getDocumentSearchResults(query: string): Promise<SearchableItem[]> {
+  const normalizedQuery = query.trim()
+
+  if (normalizedQuery.length < 1) {
+    return []
+  }
+
+  try {
+    const apiBaseUrl = process.env.API_BASE_URL?.replace(/\/$/, "")
+
+    if (!apiBaseUrl) {
+      throw new Error("API_BASE_URL is not configured")
+    }
+
+    const response = await fetch(
+      `${apiBaseUrl}/api/documents/search?q=${encodeURIComponent(normalizedQuery)}`,
+      { next: { revalidate: 60 } }
+    )
+
+    if (!response.ok) {
+      throw new Error(`Document search failed with status ${response.status}`)
+    }
+
+    const result = await response.json() as {
+      data?: Array<{
+        title?: string
+        category?: string
+        subseccion_name?: string
+        subsubseccion_name?: string
+        url?: string
+      }>
+    }
+
+    const documents = (result.data ?? []).map(document => ({
+      title: document.title?.trim() || "Documento sin título",
+      description: [document.subseccion_name, document.subsubseccion_name]
+        .filter(Boolean)
+        .join(" · ") || "Documento de transparencia",
+      url: document.url || "#",
+      type: document.category === "documento" ? "Documento" : document.category || "Documento",
+      subsection: document.subseccion_name,
+      subsubsection: document.subsubseccion_name
+    }))
+
+    const normalizedSearch = normalizeSearch(normalizedQuery)
+    const internalLinks = searchableInternalLinks.filter(item =>
+      normalizeSearch(item.title).includes(normalizedSearch) ||
+      normalizeSearch(item.description).includes(normalizedSearch) ||
+      normalizeSearch(item.type).includes(normalizedSearch)
+    )
+
+    return [...internalLinks, ...documents]
+  } catch (error) {
+    console.error("Error searching documents:", error)
+    return []
+  }
+}
+
 export async function getContactoPrincipal() {
   try {
-    return await db.contactoPrincipal.findFirst()
+    const apiBaseUrl = process.env.API_BASE_URL?.replace(/\/$/, "")
+
+    if (!apiBaseUrl) {
+      throw new Error("API_BASE_URL is not configured")
+    }
+
+    const response = await fetch(`${apiBaseUrl}/api/contact`, {
+      next: { revalidate: 300 }
+    })
+
+    if (!response.ok) {
+      throw new Error(`Contact request failed with status ${response.status}`)
+    }
+
+    const result = await response.json() as {
+      data?: {
+        titular?: string
+        cargo?: string
+        dependencia?: string
+        correo?: string
+        domicilio?: string
+        telefono?: string
+        horario?: string
+        plataforma?: string
+        actualizacion?: string
+      } | null
+    }
+
+    if (!result.data) {
+      return null
+    }
+
+    return {
+      titular: result.data.titular || "No disponible",
+      cargo: result.data.cargo || "No disponible",
+      dependencia: result.data.dependencia || "No disponible",
+      correo: result.data.correo || "No disponible",
+      domicilio: result.data.domicilio || "No disponible",
+      telefono: result.data.telefono || "No disponible",
+      horario: result.data.horario || "No disponible",
+      plataforma: result.data.plataforma || "No disponible",
+      actualizacion: result.data.actualizacion || "No disponible"
+    }
   } catch (error) {
     console.error("Error fetching contacto principal:", error)
     return null
   }
 }
 
-export async function getDependencias() {
+type DependencyType = "municipal" | "paramunicipal"
+
+export async function getDependencias(type: DependencyType = "municipal") {
   try {
-    const deps = await db.dependencia.findMany({
-      include: {
-        areas: true,
-        funciones: true
-      },
-      orderBy: { nombre: "asc" }
+    const apiBaseUrl = process.env.API_BASE_URL?.replace(/\/$/, "")
+
+    if (!apiBaseUrl) {
+      throw new Error("API_BASE_URL is not configured")
+    }
+
+    const response = await fetch(`${apiBaseUrl}/api/dependencies?type=${type}`, {
+      next: { revalidate: 300 }
     })
 
-    return deps.map(d => ({
-      ...d,
-      titular: d.titular || "No designado",
-      direccion: d.address || "No disponible",
-      telefono: d.phone || "No disponible",
-      correo: d.email || "No disponible",
-      areas: d.areas.map(a => a.nombre),
-      funciones: d.funciones.map(f => f.descripcion)
+    if (!response.ok) {
+      throw new Error(`Dependencies request failed with status ${response.status}`)
+    }
+
+    const result = await response.json() as {
+      data?: Array<{
+        id?: number
+        nombre: string
+        titular?: string | null
+        email?: string | null
+        phone?: string | null
+        address?: string | null
+        isParamunicipal?: boolean
+        areas?: Array<{ nombre?: string | null }>
+        funciones?: Array<{ descripcion?: string | null }>
+      }>
+    }
+
+    return (result.data ?? []).map(dependency => ({
+      ...dependency,
+      titular: dependency.titular || "No designado",
+      direccion: dependency.address || "No disponible",
+      telefono: dependency.phone || "No disponible",
+      correo: dependency.email || "No disponible",
+      areas: (dependency.areas ?? [])
+        .map(area => area.nombre)
+        .filter((nombre): nombre is string => Boolean(nombre)),
+      funciones: (dependency.funciones ?? [])
+        .map(funcion => funcion.descripcion)
+        .filter((descripcion): descripcion is string => Boolean(descripcion))
     }))
   } catch (error) {
     console.error("Error fetching dependencias:", error)
@@ -60,8 +216,7 @@ export async function getDependencias() {
 
 export async function getContactos() {
   try {
-    const dependencias = await getDependencias()
-    return dependencias.filter(d => !d.isParamunicipal)
+    return await getDependencias("municipal")
   } catch (error) {
     console.error("Error fetching contactos:", error)
     return []
@@ -70,147 +225,136 @@ export async function getContactos() {
 
 export async function getContactosParamunicipales() {
   try {
-    const dependencias = await getDependencias()
-    return dependencias.filter(d => d.isParamunicipal)
+    return await getDependencias("paramunicipal")
   } catch (error) {
     console.error("Error fetching contactos paramunicipales:", error)
     return []
   }
 }
 
-export async function getDocumentos() {
+export type DocumentCatalogItem = {
+  id: number
+  nombre: string
+  subsubsecciones: Array<{ id: number; nombre: string }>
+}
+
+type SectionDocumentFilters = {
+  year?: number
+  trimestre?: number
+}
+
+export async function getDocumentCatalog(section: string): Promise<DocumentCatalogItem[]> {
   try {
-    return await db.documento.findMany({
-      orderBy: { createdAt: "desc" },
-      include: {
-        subseccion: true,
-        subsubseccion: true
-      }
-    })
+    const apiBaseUrl = process.env.API_BASE_URL?.replace(/\/$/, "")
+
+    if (!apiBaseUrl) {
+      throw new Error("API_BASE_URL is not configured")
+    }
+
+    const response = await fetch(
+      `${apiBaseUrl}/api/documents?section=${encodeURIComponent(section)}&catalog=true`,
+      { next: { revalidate: 300 } }
+    )
+
+    if (!response.ok) {
+      throw new Error(`Document catalog request failed with status ${response.status}`)
+    }
+
+    const result = await response.json() as { data?: DocumentCatalogItem[] }
+    return result.data ?? []
   } catch (error) {
-    console.error("Error fetching documentos:", error)
+    console.error("Error fetching document catalog:", error)
+    return []
+  }
+}
+
+export async function getSectionDocuments(section: string, filters: SectionDocumentFilters = {}) {
+  try {
+    const apiBaseUrl = process.env.API_BASE_URL?.replace(/\/$/, "")
+
+    if (!apiBaseUrl) {
+      throw new Error("API_BASE_URL is not configured")
+    }
+
+    const params = new URLSearchParams({ section })
+    if (filters.year) params.set("year", String(filters.year))
+    if (filters.trimestre) params.set("trimestre", String(filters.trimestre))
+
+    const response = await fetch(`${apiBaseUrl}/api/documents?${params.toString()}`, {
+      next: { revalidate: 60 }
+    })
+
+    if (!response.ok) {
+      throw new Error(`Section documents request failed with status ${response.status}`)
+    }
+
+    const result = await response.json() as {
+      data?: Array<{
+        id: number
+        category?: string
+        title: string
+        description?: string | null
+        url: string
+        date?: string | null
+        trimestre?: number | null
+        type?: string
+        ambito?: string
+        section?: string
+        subseccionId?: number | null
+        subsubseccionId?: number | null
+      }>
+    }
+
+    return (result.data ?? []).map(document => ({
+      ...document,
+      description: document.description || undefined,
+      date: document.date || undefined,
+      trimestre: document.trimestre || undefined
+    }))
+  } catch (error) {
+    console.error("Error fetching section documents:", error)
     return []
   }
 }
 
 export async function getEnlacesExternos() {
   try {
-    return await db.enlaceExterno.findMany({
-      orderBy: { createdAt: "desc" }
+    const apiBaseUrl = process.env.API_BASE_URL?.replace(/\/$/, "")
+
+    if (!apiBaseUrl) {
+      throw new Error("API_BASE_URL is not configured")
+    }
+
+    const response = await fetch(`${apiBaseUrl}/api/external-links`, {
+      next: { revalidate: 300 }
     })
+
+    if (!response.ok) {
+      throw new Error(`External links request failed with status ${response.status}`)
+    }
+
+    const result = await response.json() as {
+      data?: Array<{
+        id?: number
+        titulo?: string
+        descripcion?: string | null
+        url?: string
+        createdAt?: string
+        updatedAt?: string
+      }>
+    }
+
+    return (result.data ?? []).map(link => ({
+      id: link.id,
+      titulo: link.titulo || "Enlace externo",
+      descripcion: link.descripcion || undefined,
+      url: link.url || "#",
+      createdAt: link.createdAt ? new Date(link.createdAt) : new Date(0),
+      updatedAt: link.updatedAt ? new Date(link.updatedAt) : new Date(0)
+    }))
   } catch (error) {
     console.error("Error fetching enlaces externos:", error)
     return []
   }
 }
 
-export async function getSubsecciones() {
-  try {
-    return await db.subseccion.findMany({
-      orderBy: { nombre: "asc" }
-    })
-  } catch (error) {
-    console.error("Error fetching subsecciones:", error)
-    return []
-  }
-}
-
-export async function getSubsubsecciones() {
-  try {
-    return await db.subsubseccion.findMany({
-      include: { subseccion: true },
-      orderBy: { nombre: "asc" }
-    })
-  } catch (error) {
-    console.error("Error fetching subsubsecciones:", error)
-    return []
-  }
-}
-
-import { siteData } from "./site-config"
-
-export async function getAllSearchableItems() {
-  try {
-    const docs = await getDocumentos()
-    const links = await getEnlacesExternos()
-    
-    const items: { title: string; description: string; url: string; type: string; date?: string; ambito?: string; subsection?: string; subsubsection?: string }[] = []
-    
-    // 1. Static Sections
-    siteData.secciones.forEach(s => {
-      items.push({
-        title: s.title,
-        description: s.description,
-        type: "Sección",
-        url: s.href
-      })
-    })
-
-    // 2. Static Articles
-    siteData.articulos.forEach(a => {
-      items.push({
-        title: a.art,
-        description: "Artículo de transparencia",
-        type: "Artículo",
-        url: a.href
-      })
-    })
-
-    // 3. Static Solicitudes
-    siteData.solicitudes.filter(s => !s.disabled).forEach(s => {
-      items.push({
-        title: s.label,
-        description: "Trámites y solicitudes",
-        type: "Solicitud",
-        url: s.href
-      })
-    })
-
-    // 4. Static Recursos
-    siteData.recursos.filter(r => !r.disabled).forEach(r => {
-      items.push({
-        title: r.label,
-        description: "Recursos y plataformas",
-        type: "Recurso",
-        url: r.href
-      })
-    })
-
-    // 5. DB Documents
-    docs.forEach(d => {
-      const parentUrl = d.subseccion ? `/${d.subseccion.nombre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")}` : "#"
-      
-      let desc = d.description || ""
-      if (d.subseccion) {
-        desc = `Subsección: ${d.subseccion.nombre}${d.subsubseccion ? ` - ${d.subsubseccion.nombre}` : ''} ${desc}`
-      }
-      
-      items.push({
-        title: d.title,
-        description: desc,
-        url: d.url || parentUrl,
-        type: "Documento",
-        date: d.date || d.createdAt.toISOString(),
-        ambito: d.ambito,
-        subsection: d.subseccion?.nombre,
-        subsubsection: d.subsubseccion?.nombre
-      })
-    })
-    
-    // 6. DB Enlaces
-    links.forEach(l => {
-      items.push({
-        title: l.titulo,
-        description: l.descripcion || "Enlace externo",
-        url: l.url,
-        type: "Enlace",
-        date: l.createdAt.toISOString()
-      })
-    })
-    
-    return items
-  } catch (error) {
-    console.error("Error fetching searchable items:", error)
-    return []
-  }
-}
